@@ -18,6 +18,7 @@ const Login = () => {
 
   const googleClientId =
     import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+    console.log("Google Client ID loaded:", Boolean(googleClientId));
 
   const [mode, setMode] = useState("login");
 
