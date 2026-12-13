@@ -10,7 +10,7 @@ FoodVerse/
 ```
 
 ## User flow (customer)
-Login / Sign-up (or Google) → Home (categories, search, veg filter, sort) → Add to cart (sticky cart bar)
+Login / Sign-up → Home (categories, search, veg filter, sort) → Add to cart (sticky cart bar)
 → Cart (bill details) → Checkout (address + payment) → Order success → Live tracking → My Orders
 
 ## Admin flow
@@ -44,7 +44,6 @@ npm install && npm run dev -- --port 5174
 | `MONGODB_URI`, `JWT_SECRET` | **required** |
 | `FRONTEND_URL` | comma separated URLs of customer app + admin (CORS). Production: your Vercel URLs |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | online payments (without them only COD works) |
-| `FIREBASE_API_KEY` | Google login (same as Firebase web `apiKey`) |
 | `GROQ_API_KEY` | Somu AI answers (without it Somu still answers basic order/menu questions) |
 | `EMAIL_USER`, `EMAIL_PASS` | order confirmation email (optional) |
 

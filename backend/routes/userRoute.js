@@ -1,6 +1,6 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { registerUser, loginUser, adminLogin, googleAuth, getProfile } from "../controllers/userController.js";
+import { registerUser, loginUser, adminLogin, getProfile } from "../controllers/userController.js";
 import authMiddleware from "../middleware/auth.js";
 
 const userRouter = express.Router();
@@ -15,7 +15,6 @@ const authLimiter = rateLimit({
 userRouter.post("/register", authLimiter, registerUser);
 userRouter.post("/login", authLimiter, loginUser);
 userRouter.post("/admin-login", authLimiter, adminLogin);
-userRouter.post("/google-login", authLimiter, googleAuth);
 userRouter.get("/me", authMiddleware, getProfile);
 
 export default userRouter;

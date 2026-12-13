@@ -70,40 +70,6 @@ export const adminLogin = async (req, res) => {
     }
 };
 
-// Google sign-in. We NEVER trust the email sent by the browser; the Firebase ID token is verified with Google.
-export const googleAuth = async (req, res) => {
-    try {
-        const { idToken } = req.body;
-        if (!idToken) return res.status(400).json({ success: false, message: "Missing Google token" });
-        if (!process.env.FIREBASE_API_KEY)
-            return res.status(503).json({ success: false, message: "Google login is not configured on server" });
-
-        const verify = await fetch(
-            `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${process.env.FIREBASE_API_KEY}`,
-            { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken }) }
-        );
-        const data = await verify.json();
-        const google = data.users?.[0];
-
-        if (!verify.ok || !google?.email) {
-            return res.status(401).json({ success: false, message: "Google verification failed" });
-        }
-
-        let user = await userModel.findOne({ email: google.email.toLowerCase() });
-        if (!user) {
-            const randomPassword = await bcrypt.hash(`${Date.now()}${Math.random()}`, 10);
-            user = await userModel.create({
-                name: google.displayName || google.email.split("@")[0],
-                email: google.email,
-                password: randomPassword
-            });
-        }
-        sendAuth(res, user);
-    } catch (error) {
-        console.error("Google auth error:", error);
-        res.status(500).json({ success: false, message: "Google login failed" });
-    }
-};
 
 export const getProfile = async (req, res) => {
     const user = await userModel.findById(req.userId);
