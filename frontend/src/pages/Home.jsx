@@ -1,6 +1,5 @@
 import { useContext, useState } from "react";
 import { StoreContext } from "../context/StoreContext";
-import Hero from "../components/Hero/Hero";
 import ExploreMenu from "../components/ExploreMenu/ExploreMenu";
 import FoodDisplay from "../components/FoodDisplay/FoodDisplay";
 

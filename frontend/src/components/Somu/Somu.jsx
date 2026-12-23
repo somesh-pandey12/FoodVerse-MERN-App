@@ -4,12 +4,12 @@ import { StoreContext } from "../../context/StoreContext";
 
 const GREETING = {
   role: "assistant",
-  content: "Hi! I'm Arohi 👋 Your FoodVerse assistant. I can suggest dishes, track your order and answer payment questions."
+  content: "Hi! I'm Somu 👋 Your FoodVerse assistant. I can suggest dishes, track your order and answer payment questions."
 };
 
 const QUICK_REPLIES = ["Where is my order?", "Suggest something veg", "How do refunds work?", "Mujhe kuch spicy chahiye"];
 
-const Arohi = () => {
+const Somu = () => {
   const { user } = useContext(StoreContext);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([GREETING]);
@@ -47,7 +47,7 @@ const Arohi = () => {
     <>
       <button
         onClick={() => setOpen(!open)}
-        aria-label="Chat with Arohi"
+        aria-label="Chat with Somu"
         className="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-gray-900 text-2xl text-white shadow-xl transition hover:scale-105 sm:bottom-6 sm:right-6"
       >
         {open ? "✕" : "💬"}
@@ -59,7 +59,7 @@ const Arohi = () => {
             <div className="flex items-center gap-3">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-brand text-lg">🤖</span>
               <div>
-                <p className="text-sm font-semibold leading-tight">Arohi</p>
+                <p className="text-sm font-semibold leading-tight">Somu</p>
                 <p className="flex items-center gap-1 text-xs text-green-400">
                   <span className="h-1.5 w-1.5 rounded-full bg-green-400" /> Online
                 </p>
@@ -106,7 +106,7 @@ const Arohi = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={500}
-              placeholder={`Ask Arohi, ${user?.name?.split(" ")[0] || "foodie"}…`}
+              placeholder={`Ask Somu, ${user?.name?.split(" ")[0] || "foodie"}…`}
               className="flex-1 rounded-full border border-gray-200 px-4 py-2 text-sm outline-none focus:border-brand"
             />
             <button disabled={loading || !input.trim()} className="rounded-full bg-brand px-4 text-sm font-bold text-white disabled:opacity-40">
@@ -119,4 +119,4 @@ const Arohi = () => {
   );
 };
 
-export default Arohi;
+export default Somu;
