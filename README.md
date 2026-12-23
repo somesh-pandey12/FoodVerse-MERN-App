@@ -1,6 +1,6 @@
 # 🍔 FoodVerse – Food Delivery App (MERN)
 
-Customer app + Admin panel + REST API, with live order updates (Socket.io), Razorpay payments and an AI assistant (Arohi).
+Customer app + Admin panel + REST API, with live order updates (Socket.io), Razorpay payments and an AI assistant (Somu).
 
 ```
 FoodVerse/
@@ -44,7 +44,7 @@ npm install && npm run dev -- --port 5174
 | `MONGODB_URI`, `JWT_SECRET` | **required** |
 | `FRONTEND_URL` | comma separated URLs of customer app + admin (CORS). Production: your Vercel URLs |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | online payments (without them only COD works) |
-| `GROQ_API_KEY` | Arohi AI answers (without it Arohi still answers basic order/menu questions) |
+| `GROQ_API_KEY` | Somu AI answers (without it Somu still answers basic order/menu questions) |
 | `EMAIL_USER`, `EMAIL_PASS` | order confirmation email (optional) |
 
 ## Deploy
