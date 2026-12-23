@@ -30,7 +30,7 @@ const fallbackReply = (message, orders, foods) => {
     return "I'm having a little trouble thinking right now 😅 Please try again in a minute, or check the 'My Orders' page for your order details.";
 };
 
-export const chatWithSomu = async (req, res) => {
+export const chatWithArohi = async (req, res) => {
     const message = String(req.body.message || "").trim().slice(0, 500);
     if (!message) return res.status(400).json({ success: false, reply: "Please type something 😊" });
 
@@ -52,7 +52,7 @@ export const chatWithSomu = async (req, res) => {
                 .limit(3);
         }
     } catch (error) {
-        console.error("Somu DB error:", error.message);
+        console.error("Arohi DB error:", error.message);
     }
 
     if (!process.env.GROQ_API_KEY) {
@@ -64,7 +64,7 @@ export const chatWithSomu = async (req, res) => {
         ? orders.length ? orders.map(describeOrder).join("\n") : "This customer has not placed any order yet."
         : "Customer is not logged in.";
 
-    const systemPrompt = `You are "Somu", the friendly support & food assistant of FoodVerse, a food delivery app.
+    const systemPrompt = `You are "Arohi", the friendly support & food assistant of FoodVerse, a food delivery app.
 
 WHAT YOU CAN DO
 - Suggest dishes from the menu below (mention price). Ask veg / non-veg or budget if the user is unsure.
@@ -110,7 +110,7 @@ STYLE RULES
 
         res.json({ success: true, reply });
     } catch (error) {
-        console.error("Somu AI error:", error.message);
+        console.error("Arohi AI error:", error.message);
         res.json({ success: true, reply: fallbackReply(message, orders, foods) });
     }
 };
