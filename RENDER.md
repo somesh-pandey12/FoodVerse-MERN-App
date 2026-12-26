@@ -1,0 +1,37 @@
+# FoodVerse on Render
+
+## Existing web service
+
+1. Copy the updated files into the existing Git repository. Keep backend, admin, frontend and render.yaml at its top level. Commit and push to the branch connected to Render. Keep real .env files out of Git.
+2. In the service settings use Node, root directory `backend`, build command `npm ci`, start command `npm start`, and health check path `/health`. Remove old Node version overrides or set NODE_VERSION to 24.24.0. Let Render provide PORT.
+3. In Environment, set the following values before deploying.
+
+| Name | Value |
+| --- | --- |
+| MONGODB_URI | Atlas Drivers URI with real DB username, encoded password and database name before the query string. Preserve the Atlas query options. |
+| JWT_SECRET | Keep your existing secure key. For a new key, run the command below locally and paste its output into Render only. Replacing this signs out existing users. |
+| FRONTEND_URL | Actual browser origins separated by commas, e.g. https://shop.example.com,https://admin.example.com |
+| NODE_ENV | production |
+
+Generate a secret locally if needed:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+4. In Atlas, verify that the cluster is active and the database user has read/write access to the app database. Add the service's Render outbound IP ranges to the Atlas project IP access list.
+5. Deploy the latest commit. Open the service URL followed by /health and check for HTTP 200 and ready. Then request /api/food/list. An empty menu can mean the database is empty.
+6. Set VITE_BACKEND_URL in the frontend and admin build environments to the HTTPS service origin without /api or a trailing slash. Rebuild both apps.
+
+## New service only
+
+Use render.yaml with Render Blueprints to create a new service. Provide MONGODB_URI and FRONTEND_URL when prompted. The Blueprint generates JWT_SECRET. Existing manual services need the settings above.
+
+## Diagnostics
+
+- Missing package.json means the selected root likely does not contain the backend files.
+- A missing or placeholder variable stops startup. Do not copy the example values unchanged.
+- MONGO_URI is accepted by the API as a fallback. Prefer MONGODB_URI because the admin and seed scripts use it.
+- HTTP 503 on /health means MongoDB is unavailable. The server retries transient startup errors up to four attempts. Check logs for authentication, URI, DNS or network errors. The homepage alone only confirms that HTTP is listening.
+- If the API works directly but browser requests fail, verify both frontend origins and the client build settings.
+- Render free storage is temporary. Store uploaded images externally for durable storage.

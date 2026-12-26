@@ -48,6 +48,7 @@ npm install && npm run dev -- --port 5174
 | `EMAIL_USER`, `EMAIL_PASS` | order confirmation email (optional) |
 
 ## Deploy
-- Backend → Render (Root Directory `backend`, Build `npm install`, Start `npm start`), add the env vars above.
+See [Render setup and troubleshooting](RENDER.md) for existing services and new Blueprints. Use Node.js 24.x.
+- Backend → Render (Root Directory `backend`, Build `npm ci`, Start `npm start`), add the env vars above.
 - Frontend & admin → Vercel (Root Directory `frontend` / `admin`), set `VITE_BACKEND_URL` to the Render URL.
 - Uploaded dish images on Render's free disk are deleted on every redeploy. For production move images to Cloudinary/S3.

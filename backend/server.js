@@ -6,7 +6,7 @@ import path from "path";
 import { createServer } from "http";
 import { fileURLToPath } from "url";
 
-import { connectDB } from "./config/db.js";
+import { connectDB, dbReady } from "./config/db.js";
 import { initSocket } from "./utils/socket.js";
 import foodRouter from "./routes/foodRoute.js";
 import userRouter from "./routes/userRoute.js";
@@ -15,8 +15,14 @@ import orderRouter from "./routes/orderRoute.js";
 import chatRouter from "./routes/chatRoute.js";
 import deliveryRouter from "./routes/deliveryRoute.js";
 
-if (!process.env.JWT_SECRET) {
-    console.error("❌ JWT_SECRET missing in .env file");
+const uri = process.env.MONGODB_URI?.trim() || process.env.MONGO_URI?.trim();
+const issues = [];
+if (!process.env.JWT_SECRET?.trim() || process.env.JWT_SECRET.trim() === "put_a_long_random_string_here")
+    issues.push("JWT_SECRET is missing or still uses the example value");
+if (!uri || !/^mongodb(\+srv)?:\/\//.test(uri) || /[<>]/.test(uri))
+    issues.push("MONGODB_URI must be a complete MongoDB connection string");
+if (issues.length) {
+    console.error("Check Render Environment or backend/.env:", issues.join(". "));
     process.exit(1);
 }
 
@@ -26,7 +32,7 @@ const port = process.env.PORT || 8000;
 
 const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173,http://localhost:5174")
     .split(",")
-    .map((o) => o.trim());
+    .map(o => o.trim().replace(/\/+$/, "")).filter(Boolean);
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } })); // images are loaded from another origin
 app.use(cors({ origin: allowedOrigins }));
@@ -34,6 +40,14 @@ app.use(express.json({ limit: "1mb" }));
 
 app.use("/images", express.static(path.join(__dirname, "uploads")));
 
+app.get("/health", (req, res) => {
+    const ready = dbReady();
+    res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "database unavailable" });
+});
+app.use("/api", (req, res, next) => {
+    if (dbReady()) return next();
+    res.status(503).json({ success: false, message: "Database unavailable. Please retry shortly." });
+});
 app.get("/", (req, res) => res.json({ status: "FoodVerse API running 🍔" }));
 app.use("/api/user", userRouter);
 app.use("/api/food", foodRouter);
@@ -54,5 +68,12 @@ app.use((err, req, res, next) => {
 const httpServer = createServer(app);
 initSocket(httpServer, allowedOrigins);
 
-await connectDB();
-httpServer.listen(port, () => console.log(`🚀 Server running on port ${port}`));
+httpServer.listen(port, "0.0.0.0", async () => {
+    console.log(`FoodVerse listening on port ${port}. Check /health for database readiness.`);
+    try {
+        await connectDB(uri);
+    } catch {
+        console.error("MongoDB startup failed. Review the diagnostics above.");
+        process.exit(1);
+    }
+});
