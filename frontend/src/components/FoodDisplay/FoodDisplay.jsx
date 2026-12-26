@@ -32,7 +32,7 @@ const Chip = ({ active, onClick, children }) => (
 );
 
 const FoodDisplay = ({ category }) => {
-  const { food_list, foodLoading } = useContext(StoreContext);
+  const { food_list, foodLoading, menuError, retryMenu } = useContext(StoreContext);
   const [search, setSearch] = useState("");
   const [vegOnly, setVegOnly] = useState(false);
   const [topRated, setTopRated] = useState(false);
@@ -81,7 +81,14 @@ const FoodDisplay = ({ category }) => {
           : list.map((item) => <FoodItem key={item._id} item={item} />)}
       </div>
 
-      {!foodLoading && list.length === 0 && (
+      {menuError && (
+        <div role="alert" className="rounded-2xl bg-white py-10 text-center">
+          <p className="font-semibold">The menu is temporarily unavailable.</p>
+          <p className="mt-1 text-sm text-gray-500">The server may be starting. Try again in a minute.</p>
+          <button type="button" onClick={retryMenu} className="mt-4 rounded-full bg-brand px-5 py-2 text-white">Retry menu</button>
+        </div>
+      )}
+      {!foodLoading && !menuError && list.length === 0 && (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-16 text-center">
           <p className="text-4xl">🍽️</p>
           <p className="mt-2 font-semibold">No dishes found</p>

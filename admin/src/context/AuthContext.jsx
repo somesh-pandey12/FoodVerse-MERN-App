@@ -40,11 +40,16 @@ export const AuthProvider = ({ children }) => {
 
   // one live connection for the whole panel (new orders appear instantly)
   useEffect(() => {
-    if (!token) return;
-    const s = io(BACKEND_URL, { auth: { token } });
+    if (!token || !admin?._id) return;
+    const s = io(BACKEND_URL, {
+      auth: { token },
+      reconnectionAttempts: 3,
+      reconnectionDelay: 5000,
+      reconnectionDelayMax: 30000
+    });
     setSocket(s); // eslint-disable-line react-hooks/set-state-in-effect
     return () => { s.disconnect(); setSocket(null); };
-  }, [token]);
+  }, [token, admin?._id]);
 
   return (
     <AuthContext.Provider value={{ token, admin, loading, login, logout, socket }}>

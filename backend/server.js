@@ -30,12 +30,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = process.env.PORT || 8000;
 
-const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173,http://localhost:5174")
-    .split(",")
-    .map(o => o.trim().replace(/\/+$/, "")).filter(Boolean);
+// Use the same exact origins for Express and Socket.IO.
+const allowedOrigins = new Set(["https://food-verse-mern-app.vercel.app"]);
+if (process.env.NODE_ENV !== "production") {
+    allowedOrigins.add("http://localhost:5173");
+    allowedOrigins.add("http://localhost:5174");
+}
+for (const entry of [process.env.FRONTEND_URL, process.env.ADMIN_URL]) {
+    for (const value of (entry || "").split(",").map(v => v.trim()).filter(Boolean)) {
+        try {
+            const url = new URL(value);
+            if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
+            allowedOrigins.add(url.origin);
+        } catch {
+            console.warn("Ignored invalid frontend or admin URL. Use a full HTTPS URL.");
+        }
+    }
+}
+const origins = [...allowedOrigins];
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } })); // images are loaded from another origin
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({ origin: origins }));
 app.use(express.json({ limit: "1mb" }));
 
 app.use("/images", express.static(path.join(__dirname, "uploads")));
@@ -66,7 +81,7 @@ app.use((err, req, res, next) => {
 });
 
 const httpServer = createServer(app);
-initSocket(httpServer, allowedOrigins);
+initSocket(httpServer, origins);
 
 httpServer.listen(port, "0.0.0.0", async () => {
     console.log(`FoodVerse listening on port ${port}. Check /health for database readiness.`);

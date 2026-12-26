@@ -35,3 +35,9 @@ Use render.yaml with Render Blueprints to create a new service. Provide MONGODB_
 - HTTP 503 on /health means MongoDB is unavailable. The server retries transient startup errors up to four attempts. Check logs for authentication, URI, DNS or network errors. The homepage alone only confirms that HTTP is listening.
 - If the API works directly but browser requests fail, verify both frontend origins and the client build settings.
 - Render free storage is temporary. Store uploaded images externally for durable storage.
+
+## FoodVerse deployment check
+
+Set FRONTEND_URL=https://food-verse-mern-app.vercel.app and optionally ADMIN_URL to the admin origin on Render. The customer origin is included in the server allowlist. Change that entry if you move domains. In both Vercel projects set VITE_BACKEND_URL=https://foodverse-mern-app.onrender.com and redeploy.
+
+From the repository root run `node backend/scripts/checkDeployment.js`. If Render reports 503 hibernate-wake-error, check the service status, latest deployed commit, Events and Logs, then restart or redeploy the corrected build. Responses generated before Express starts cannot be fixed with CORS middleware. If the routing error persists without any startup logs, contact Render with the request ID and UTC timestamp.

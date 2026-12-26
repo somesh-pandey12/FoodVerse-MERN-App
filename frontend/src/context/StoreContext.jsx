@@ -21,6 +21,7 @@ const StoreContextProvider = ({ children }) => {
   const logout = useCallback(() => {
     localStorage.removeItem("token");
     setToken("");
+    setAuthLoading(false);
     setUser(null);
     setCartItems({});
   }, []);
@@ -37,17 +38,33 @@ const StoreContextProvider = ({ children }) => {
   }, [logout]);
 
   // ---------- menu (public) ----------
-  useEffect(() => {
-    api
-      .get("/api/food/list")
-      .then((res) => res.data.success && setFoodList(res.data.data))
-      .catch(() => toast.error("Could not load menu. Is the server running?"))
-      .finally(() => setFoodLoading(false));
+  const [menuError, setMenuError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retryMenu = useCallback(() => {
+    setMenuError(false);
+    setFoodLoading(true);
+    setAttempt(n => n + 1);
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get("/api/food/list", { signal: controller.signal, timeout: 65000 })
+      .then(({ data }) => {
+        if (!data.success || !Array.isArray(data.data)) throw new Error("Invalid menu");
+        setFoodList(data.data);
+      })
+      .catch(() => { if (!controller.signal.aborted) setMenuError(true); })
+      .finally(() => { if (!controller.signal.aborted) setFoodLoading(false); });
+    return () => controller.abort();
+  }, [attempt]);
 
   // ---------- user + cart (runs whenever token changes) ----------
   useEffect(() => {
-    if (!token) return;
+    if (!token || foodLoading) return;
+    if (menuError) {
+      setAuthLoading(false); // eslint-disable-line react-hooks/set-state-in-effect
+      return;
+    }
     let cancelled = false;
 
     (async () => {
@@ -64,20 +81,25 @@ const StoreContextProvider = ({ children }) => {
     })();
 
     return () => { cancelled = true; };
-  }, [token]);
+  }, [token, foodLoading, menuError]);
 
   // ---------- live order updates ----------
   useEffect(() => {
-    if (!token) return;
+    if (!token || !user?._id || foodLoading || menuError) return;
 
-    const s = io(BACKEND_URL, { auth: { token } });
+    const s = io(BACKEND_URL, {
+      auth: { token },
+      reconnectionAttempts: 3,
+      reconnectionDelay: 5000,
+      reconnectionDelayMax: 30000
+    });
     s.on("order:status", ({ orderId, status }) => {
       toast.info(`Order #${shortId(orderId)} is now ${status}`);
     });
     setSocket(s); // eslint-disable-line react-hooks/set-state-in-effect
 
     return () => { s.disconnect(); setSocket(null); };
-  }, [token]);
+  }, [token, user?._id, foodLoading, menuError]);
 
   // ---------- cart actions (optimistic UI, rolls back on failure) ----------
   const addToCart = async (itemId) => {
@@ -123,12 +145,12 @@ const StoreContextProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       token, user, setUser, authLoading, login, logout,
-      food_list, foodLoading,
+      food_list, foodLoading, menuError, retryMenu,
       cartItems, setCartItems, cartCount, addToCart, removeFromCart, getTotalCartAmount,
       socket
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [token, user, authLoading, food_list, foodLoading, cartItems, socket]
+    [token, user, authLoading, food_list, foodLoading, menuError, retryMenu, cartItems, socket]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
