@@ -7,9 +7,25 @@ const OrderSuccess = () => {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
 
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    api.get(`/api/order/${id}`).then((res) => setOrder(res.data.data)).catch(() => {});
+    const controller = new AbortController();
+    api.get(`/api/order/${id}`, { signal: controller.signal, timeout: 15000 })
+      .then(({ data }) => setOrder(data.data))
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
   }, [id]);
+
+  if (failed || ["Pending Payment", "Cancelled"].includes(order?.status)) {
+    return (
+      <section className="mx-auto max-w-md rounded-3xl bg-white p-8 text-center">
+        <h1 className="text-xl font-bold">{failed ? "Could not confirm order status" : order.status}</h1>
+        <p className="my-4">Check order #{shortId(id)} before ordering again.</p>
+        <Link className="font-bold text-brand" to="/orders">Check My Orders</Link>
+      </section>
+    );
+  }
+  if (!order) return <p role="status" className="p-8 text-center">Checking order #{shortId(id)}…</p>;
 
   return (
     <div className="mx-auto max-w-md rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-gray-100">

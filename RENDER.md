@@ -41,3 +41,9 @@ Use render.yaml with Render Blueprints to create a new service. Provide MONGODB_
 Set FRONTEND_URL=https://food-verse-mern-app.vercel.app and optionally ADMIN_URL to the admin origin on Render. The customer origin is included in the server allowlist. Change that entry if you move domains. In both Vercel projects set VITE_BACKEND_URL=https://foodverse-mern-app.onrender.com and redeploy.
 
 From the repository root run `node backend/scripts/checkDeployment.js`. If Render reports 503 hibernate-wake-error, check the service status, latest deployed commit, Events and Logs, then restart or redeploy the corrected build. Responses generated before Express starts cannot be fixed with CORS middleware. If the routing error persists without any startup logs, contact Render with the request ID and UTC timestamp.
+
+## Checkout update
+
+Use npm start in backend. The included backend/start file also supports a dashboard still configured with node start. Keep the existing working Atlas URI and JWT secret. Deploy the backend first, then redeploy the Vercel frontend. The new checkout defaults to COD. Online checkout is shown only if the API reports both Razorpay credentials configured. Keys belong on the server only.
+
+For a test order, use a development database and test account. Add a dish, choose COD, submit once and compare the confirmation ID with My Orders. If a prior attempt ended on an empty cart, check My Orders before submitting another order.

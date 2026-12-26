@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import api, { errorMessage } from "../api";
@@ -26,20 +26,40 @@ const Checkout = () => {
   const navigate = useNavigate();
 
   const [address, setAddress] = useState(() => buildInitialAddress(user)); // prefilled from last order
-  const [method, setMethod] = useState("ONLINE");
+  const [method, setMethod] = useState("COD");
   const [busy, setBusy] = useState(false);
 
+  const [online, setOnline] = useState(false);
+  const [issue, setIssue] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get("/api/order/payment-methods", { signal: controller.signal, timeout: 10000 })
+      .then(({ data }) => setOnline(data.online === true))
+      .catch(() => {}); // COD remains available even on an older server.
+    return () => controller.abort();
+  }, []);
+
+  // A successful order clears the cart in the same render. Confirmation takes priority.
+  const [confirmedId, setConfirmedId] = useState(null);
+  if (confirmedId) return <Navigate to={`/order-success/${confirmedId}`} replace />;
   if (cartCount === 0) return <Navigate to="/cart" replace />;
 
   const onChange = (e) => setAddress((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const completeOrder = (orderId) => {
+    setConfirmedId(orderId);
     setCartItems({});
-    navigate(`/order-success/${orderId}`, { replace: true });
   };
 
   const openRazorpay = async (orderId, rzp) => {
-    if (!(await loadRazorpay())) return toast.error("Could not load payment gateway. Check your internet.");
+    if (!(await loadRazorpay())) {
+      api.post("/api/order/payment-failed", { orderId }).catch(() => {});
+      setIssue("Payment gateway unavailable. Select Cash on Delivery or try again.");
+      setBusy(false);
+      return;
+    }
 
     const checkout = new window.Razorpay({
       key: rzp.key,
@@ -54,8 +74,10 @@ const Checkout = () => {
         try {
           await api.post("/api/order/verify", { orderId, ...response });
           completeOrder(orderId);
-        } catch (error) {
-          toast.error(errorMessage(error, "Payment verification failed. If money was deducted, contact support."));
+        } catch {
+          setBusy(false);
+          setUnconfirmed(true);
+          setIssue("Payment could not be confirmed. Check My Orders and contact support before paying again. Reference: " + orderId);
         }
       },
       modal: {
@@ -72,17 +94,25 @@ const Checkout = () => {
 
   const placeOrder = async (e) => {
     e.preventDefault();
+    if (busy || unconfirmed) return;
+    setIssue("");
     setBusy(true);
     try {
-      const { data } = await api.post("/api/order/place", { address, paymentMethod: method });
+      const { data } = await api.post("/api/order/place", { address, paymentMethod: method }, { timeout: 65000 });
+      if (!data.success || !data.orderId) throw new Error("Missing order confirmation");
       if (method === "COD") return completeOrder(data.orderId);
       await openRazorpay(data.orderId, data.razorpay);
     } catch (error) {
-      toast.error(errorMessage(error, "Could not place order"));
+      if (method === "COD" && (!error.response || error.response.status >= 500)) {
+        setUnconfirmed(true);
+        setIssue("Order confirmation unavailable. Check My Orders before ordering again.");
+      } else {
+        setIssue(errorMessage(error, "Could not start checkout. Please try again."));
+      }
       setBusy(false);
       return;
     }
-    if (method === "COD") setBusy(false);
+
   };
 
   const option = (value, title, subtitle) => (
@@ -91,7 +121,7 @@ const Checkout = () => {
         <p className="font-semibold">{title}</p>
         <p className="text-xs text-gray-500">{subtitle}</p>
       </div>
-      <input type="radio" name="method" checked={method === value} onChange={() => setMethod(value)} className="accent-brand" />
+      <input disabled={busy || unconfirmed} type="radio" name="method" checked={method === value} onChange={() => setMethod(value)} className="accent-brand" />
     </label>
   );
 
@@ -115,8 +145,8 @@ const Checkout = () => {
         <section className="rounded-2xl bg-white p-5 ring-1 ring-gray-100">
           <h2 className="mb-4 text-lg font-bold">💳 Payment method</h2>
           <div className="space-y-3">
-            {option("ONLINE", "Pay online", "UPI, cards, netbanking, wallets (Razorpay)")}
             {option("COD", "Cash on delivery", "Pay when your food arrives")}
+            {online && option("ONLINE", "Pay online", "UPI, cards, netbanking, wallets (Razorpay)")}
           </div>
         </section>
       </div>
@@ -124,7 +154,9 @@ const Checkout = () => {
       <aside className="h-fit space-y-4 rounded-2xl bg-white p-5 ring-1 ring-gray-100 lg:sticky lg:top-20">
         <h2 className="text-lg font-bold">Order summary</h2>
         <BillDetails subtotal={getTotalCartAmount()} />
-        <button disabled={busy} className="w-full rounded-xl bg-brand py-3 font-bold text-white hover:bg-brand-dark disabled:opacity-60">
+        {issue && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{issue}</p>}
+        {unconfirmed && <button type="button" onClick={() => navigate("/orders")} className="font-bold text-brand">Check My Orders</button>}
+        <button type="submit" disabled={busy || unconfirmed} className="w-full rounded-xl bg-brand py-3 font-bold text-white hover:bg-brand-dark disabled:opacity-60">
           {busy ? "Please wait…" : method === "ONLINE" ? "Pay & place order" : "Place order"}
         </button>
       </aside>

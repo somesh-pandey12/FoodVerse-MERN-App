@@ -12,6 +12,10 @@ const razorpay =
         ? new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET })
         : null;
 
+export const paymentMethods = (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ cod: true, online: Boolean(razorpay) });
+};
+
 const shortId = (order) => String(order._id).slice(-6).toUpperCase();
 
 // ---------- helpers ----------
@@ -30,7 +34,12 @@ const finalizeOrder = async (order) => {
     order.statusHistory.push({ status: "Order Placed" });
     await order.save();
 
-    await userModel.updateOne({ _id: order.userId }, { cartData: {}, savedAddress: order.address });
+    // A saved order must not look like a failed checkout if cart cleanup fails.
+    try {
+        await userModel.updateOne({ _id: order.userId }, { $set: { cartData: {}, savedAddress: order.address } });
+    } catch (err) {
+        console.error("Order saved but cart cleanup failed", order._id, err.name);
+    }
 
     emitToAdmins("order:new", { orderId: order._id, amount: order.amount, shortId: shortId(order) });
     emitToUser(order.userId, "order:status", { orderId: order._id, status: order.status });
@@ -47,7 +56,9 @@ const finalizeOrder = async (order) => {
 // ---------- customer ----------
 export const placeOrder = async (req, res) => {
     try {
-        const { address, paymentMethod } = req.body;
+        const { address, paymentMethod } = req.body || {};
+        if (!address || typeof address !== "object")
+            return res.status(400).json({ success: false, message: "Add a delivery address" });
 
         const addressError = validateAddress(address);
         if (addressError) return res.status(400).json({ success: false, message: addressError });
@@ -72,8 +83,10 @@ export const placeOrder = async (req, res) => {
             price: f.price,
             image: f.image,
             isVeg: f.isVeg,
-            quantity: cart[f._id]
+            quantity: Number(cart[String(f._id)])
         }));
+        if (items.length !== Object.keys(cart).length || items.some(i => !Number.isSafeInteger(i.quantity) || i.quantity < 1))
+            return res.status(409).json({ success: false, message: "Your cart has changed. Refresh and review it before ordering." });
         const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
         const bill = calculateBill(subtotal);
 
@@ -95,7 +108,7 @@ export const placeOrder = async (req, res) => {
         }
 
         const rzpOrder = await razorpay.orders.create({
-            amount: bill.total * 100,
+            amount: Math.round(bill.total * 100),
             currency: "INR",
             receipt: `fv_${order._id}`
         });
@@ -108,7 +121,9 @@ export const placeOrder = async (req, res) => {
             razorpay: { key: process.env.RAZORPAY_KEY_ID, orderId: rzpOrder.id, amount: rzpOrder.amount, currency: rzpOrder.currency }
         });
     } catch (error) {
-        console.error("Place order error:", error);
+        console.error("Place order error:", error.name, error.code, error.statusCode);
+        if (error.statusCode && req.body?.paymentMethod === "ONLINE")
+            return res.status(502).json({ success: false, message: "Online payment could not start. Try Cash on Delivery." });
         res.status(500).json({ success: false, message: "Could not place order, please try again" });
     }
 };

@@ -25,7 +25,10 @@ export const loadRazorpay = () =>
     if (window.Razorpay) return resolve(true);
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    const timer = setTimeout(() => resolve(false), 15000);
+    script.onload = script.onerror = () => {
+      clearTimeout(timer);
+      resolve(Boolean(window.Razorpay));
+    };
     document.body.appendChild(script);
   });

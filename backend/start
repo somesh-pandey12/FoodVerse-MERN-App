@@ -1,0 +1,2 @@
+// Compatibility with the legacy Render command "node start".
+import "./server.js";
